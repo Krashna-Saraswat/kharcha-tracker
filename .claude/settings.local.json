@@ -1,0 +1,12 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npm install:*)",
+      "Bash(node -e \"const p = require\\('c:/Hilton Projects/kharcha-tracker/node_modules/@mui/x-date-pickers/package.json'\\); console.log\\(p.version\\)\")",
+      "Bash(node -e \"const p = require\\('c:/Hilton Projects/kharcha-tracker/node_modules/@mui/material/package.json'\\); console.log\\(p.version\\)\")",
+      "Bash(node -e \"console.log\\(require\\('c:/Hilton Projects/kharcha-tracker/node_modules/mongoose/package.json'\\).version\\)\")",
+      "Bash(node -e \"console.log\\(require\\('c:/Hilton Projects/kharcha-tracker/node_modules/xlsx/package.json'\\).version\\)\")",
+      "Bash(cat \"c:/Hilton Projects/kharcha-tracker/lib/\"*.ts)"
+    ]
+  }
+}
