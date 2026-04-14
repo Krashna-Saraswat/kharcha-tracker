@@ -8,12 +8,14 @@ import UploadFileIcon from "@mui/icons-material/UploadFile";
 import AccountBalanceWalletIcon from "@mui/icons-material/AccountBalanceWallet";
 import BarChartIcon from "@mui/icons-material/BarChart";
 import LogoutIcon from "@mui/icons-material/Logout";
+import MoneyOffIcon from "@mui/icons-material/MoneyOff";
 
 const NAV_ITEMS = [
-  { href: "/expenses", label: "Expenses", Icon: ReceiptLongIcon },
-  { href: "/income", label: "Income", Icon: TrendingUpIcon },
-  { href: "/compare", label: "Compare", Icon: BarChartIcon },
-  { href: "/fakepage", label: "Import", Icon: UploadFileIcon },
+  { href: "/expenses",        label: "Expenses",         Icon: ReceiptLongIcon },
+  { href: "/actual-expenses", label: "Actual Expenses",  Icon: MoneyOffIcon    },
+  { href: "/income",          label: "Income",           Icon: TrendingUpIcon  },
+  { href: "/compare",         label: "Compare",          Icon: BarChartIcon    },
+  { href: "/fakepage",        label: "Import",           Icon: UploadFileIcon  },
 ];
 
 export default function Navbar() {
