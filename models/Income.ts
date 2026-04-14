@@ -9,6 +9,7 @@ const IncomeSchema = new Schema<IncomeDocument>(
     categoryLabel: { type: String, required: true },
     amount: { type: Number, required: true, min: 0 },
     date: { type: String, required: true },
+    type: { type: String, enum: ["daily", "settlement"], default: "daily" },
   },
   {
     timestamps: true,
