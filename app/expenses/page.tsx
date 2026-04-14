@@ -19,6 +19,9 @@ import {
   Tooltip,
   ResponsiveContainer,
   Cell,
+  PieChart,
+  Pie,
+  Legend,
 } from "recharts";
 import * as XLSX from "xlsx";
 
@@ -239,6 +242,18 @@ export default function ExpensesPage() {
     "#18181b", "#3f3f46", "#52525b", "#71717a",
     "#a1a1aa", "#d4d4d8", "#e4e4e7", "#f4f4f5",
   ];
+
+  const PIE_COLORS = [
+    "#6366f1", "#f59e0b", "#10b981", "#ef4444", "#3b82f6",
+    "#8b5cf6", "#f97316", "#14b8a6", "#ec4899", "#84cc16",
+    "#06b6d4", "#f43f5e", "#a855f7", "#eab308", "#22c55e",
+    "#64748b", "#0ea5e9", "#d946ef", "#fb923c", "#4ade80",
+  ];
+
+  const pieData = chartData.map((d) => ({
+    ...d,
+    percentage: total > 0 ? ((d.amount / total) * 100).toFixed(1) : "0",
+  }));
 
   return (
     <LocalizationProvider dateAdapter={AdapterDayjs}>
@@ -561,7 +576,7 @@ export default function ExpensesPage() {
               </>
             )}
           </div>
-          {/* ── Chart ────────────────────────────────────────────────────── */}
+          {/* ── Bar Chart ────────────────────────────────────────────────── */}
           {!loading && chartData.length > 0 && (
             <div className="mt-8 rounded-2xl border border-zinc-200 bg-white px-6 py-6 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
               <h2 className="mb-6 text-base font-medium text-zinc-700 dark:text-zinc-300">
@@ -610,6 +625,60 @@ export default function ExpensesPage() {
                     ))}
                   </Bar>
                 </BarChart>
+              </ResponsiveContainer>
+            </div>
+          )}
+
+          {/* ── Pie Chart (Category Share %) ─────────────────────────────── */}
+          {!loading && pieData.length > 0 && (
+            <div className="mt-6 rounded-2xl border border-zinc-200 bg-white px-6 py-6 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
+              <h2 className="mb-1 text-base font-medium text-zinc-700 dark:text-zinc-300">
+                Category Share
+              </h2>
+              <p className="mb-6 text-xs text-zinc-400 dark:text-zinc-500">
+                Percentage of total spend per category
+              </p>
+              <ResponsiveContainer width="100%" height={340}>
+                <PieChart>
+                  <Pie
+                    data={pieData}
+                    dataKey="amount"
+                    nameKey="label"
+                    cx="50%"
+                    cy="45%"
+                    innerRadius={70}
+                    outerRadius={110}
+                    paddingAngle={2}
+                    label={({ percent }) =>
+                      (percent ?? 0) >= 0.05 ? `${((percent ?? 0) * 100).toFixed(1)}%` : ""
+                    }
+                    labelLine={false}
+                  >
+                    {pieData.map((_, i) => (
+                      <Cell key={i} fill={PIE_COLORS[i % PIE_COLORS.length]} />
+                    ))}
+                  </Pie>
+                  <Tooltip
+                    formatter={(value, _name, props) => [
+                      `₹${Number(value ?? 0).toLocaleString("en-IN", { minimumFractionDigits: 2 })} · ${props.payload.percentage}%`,
+                      props.payload.label,
+                    ]}
+                    contentStyle={{
+                      borderRadius: "0.5rem",
+                      border: "1px solid #e4e4e7",
+                      fontSize: "0.8rem",
+                    }}
+                  />
+                  <Legend
+                    iconType="circle"
+                    iconSize={8}
+                    formatter={(value) => (
+                      <span style={{ fontSize: "0.75rem", color: "#71717a" }}>
+                        {value}
+                      </span>
+                    )}
+                  />
+                </PieChart>
               </ResponsiveContainer>
             </div>
           )}

@@ -4,4 +4,5 @@ export type Income = {
   categoryLabel: string;
   amount: number;
   date: string; // "DD MMM YYYY"
+  type: "daily" | "settlement";
 };

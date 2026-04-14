@@ -4,14 +4,14 @@ export type IncomeCategory = {
 };
 
 export const INCOME_CATEGORIES: IncomeCategory[] = [
-  { id: "salary", label: "Salary" },
-  { id: "freelance", label: "Freelance" },
-  { id: "business", label: "Business" },
-  { id: "rental", label: "Rental Income" },
-  { id: "investment", label: "Investment Returns" },
-  { id: "dividends", label: "Dividends" },
-  { id: "bonus", label: "Bonus" },
-  { id: "gift", label: "Gift / Allowance" },
-  { id: "refund", label: "Refund" },
-  { id: "other", label: "Other" },
+  { id: "zomato", label: "Zomato" },
+  { id: "swiggy", label: "Swiggy" },
+  { id: "cash", label: "Cash" },
+  { id: "upi", label: "UPI" }
+];
+
+/** Sources that support settlement tracking (online platforms with deductions) */
+export const SETTLEMENT_SOURCES: IncomeCategory[] = [
+  { id: "zomato", label: "Zomato" },
+  { id: "swiggy", label: "Swiggy" },
 ];

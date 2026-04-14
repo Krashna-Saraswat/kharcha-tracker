@@ -31,5 +31,7 @@ export const EXPENSE_CATEGORIES: ExpenseCategory[] = [
   { id: "royality", label: "Royality" },
   { id: "gulabJamun", label: "Gulab Jamun" },
   { id: "egg", label: "Egg" },
-  { id: "Electricty", label: "Electricty" }
+  { id: "Electricty", label: "Electricty" },
+  { id: "shopRent", label: "Shop Rent" },
+  { id: "roomRent", label: "Room Rent" }
 ];
