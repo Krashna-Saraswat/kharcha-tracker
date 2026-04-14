@@ -684,6 +684,47 @@ export default function IncomePage() {
                 No settlements yet. Add one above.
               </p>
             )}
+
+            {/* ── Actual Income Summary ─────────────────────────────────── */}
+            <div className="mt-6 rounded-2xl border border-zinc-200 bg-white px-6 py-5 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
+              <h3 className="mb-4 text-base font-medium text-zinc-700 dark:text-zinc-300">
+                Actual Income
+              </h3>
+              <div className="space-y-2">
+                {SETTLEMENT_SOURCES.map((src) => {
+                  const received = settlements
+                    .filter((s) => s.source === src.id)
+                    .reduce((sum, s) => sum + s.receivedAmount, 0);
+                  return (
+                    <div key={src.id} className="flex justify-between text-sm">
+                      <span className="text-zinc-500 dark:text-zinc-400">{src.label}</span>
+                      <span className="font-medium text-zinc-700 dark:text-zinc-300">
+                        ₹{received.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+                      </span>
+                    </div>
+                  );
+                })}
+                {INCOME_CATEGORIES.filter((c) => !["zomato", "swiggy"].includes(c.id)).map((cat) => {
+                  const total = incomes
+                    .filter((i) => i.categoryId === cat.id)
+                    .reduce((sum, i) => sum + i.amount, 0);
+                  return (
+                    <div key={cat.id} className="flex justify-between text-sm">
+                      <span className="text-zinc-500 dark:text-zinc-400">{cat.label}</span>
+                      <span className="font-medium text-zinc-700 dark:text-zinc-300">
+                        ₹{total.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+                      </span>
+                    </div>
+                  );
+                })}
+                <div className="mt-2 border-t border-zinc-200 pt-2 dark:border-zinc-700 flex justify-between text-sm font-semibold">
+                  <span className="text-zinc-700 dark:text-zinc-300">Total</span>
+                  <span className="text-green-700 dark:text-green-400">
+                    ₹{actualTotal.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+                  </span>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       </div>
