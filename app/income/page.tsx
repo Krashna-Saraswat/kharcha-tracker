@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 import { LocalizationProvider } from "@mui/x-date-pickers/LocalizationProvider";
 import { DatePicker } from "@mui/x-date-pickers/DatePicker";
 import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs";
+import Autocomplete from "@mui/material/Autocomplete";
+import TextField from "@mui/material/TextField";
 import dayjs, { Dayjs } from "dayjs";
 import customParseFormat from "dayjs/plugin/customParseFormat";
 import { INCOME_CATEGORIES, SETTLEMENT_SOURCES } from "@/constants/incomeCategories";
@@ -36,6 +38,27 @@ export default function IncomePage() {
   const [loading, setLoading] = useState(true);
   const [fetchError, setFetchError] = useState("");
 
+  // ── month filter ──────────────────────────────────────────────────────────
+  const [selectedMonth, setSelectedMonth] = useState(dayjs().format("YYYY-MM"));
+
+  const monthOptions = [0, 1, 2].map((offset) => {
+    const m = dayjs().subtract(offset, "month");
+    return { value: m.format("YYYY-MM"), label: m.format("MMM YYYY") };
+  });
+
+  const selectedMonthStart = dayjs(selectedMonth + "-01").startOf("month");
+  const selectedMonthEnd   = dayjs(selectedMonth + "-01").endOf("month");
+  const isCurrentMonth     = selectedMonth === dayjs().format("YYYY-MM");
+  const pickerMaxDate      = isCurrentMonth ? dayjs() : selectedMonthEnd;
+
+  function switchMonth(ym: string) {
+    setSelectedMonth(ym);
+    const isNow = ym === dayjs().format("YYYY-MM");
+    setDate(isNow ? dayjs() : dayjs(ym + "-01").startOf("month"));
+    setEditingId(null);
+    setError("");
+  }
+
   // ── settlement state ──────────────────────────────────────────────────────
   const [settlements, setSettlements] = useState<Settlement[]>([]);
   const [sSource, setSSource] = useState("");
@@ -67,10 +90,13 @@ export default function IncomePage() {
   }, []);
 
   // ── helpers ───────────────────────────────────────────────────────────────
-  function resetForm() {
+  function resetForm(resetDate = false) {
     setCategoryId("");
     setAmount("");
-    setDate(dayjs());
+    if (resetDate) {
+      const isNow = selectedMonth === dayjs().format("YYYY-MM");
+      setDate(isNow ? dayjs() : dayjs(selectedMonth + "-01").startOf("month"));
+    }
     setEditingId(null);
     setError("");
   }
@@ -141,6 +167,17 @@ export default function IncomePage() {
 
   const isEditing = editingId !== null;
 
+  // ── filtered data ─────────────────────────────────────────────────────────
+  const filteredIncomes = incomes.filter(
+    (i) => dayjs(i.date, "DD MMM YYYY").format("YYYY-MM") === selectedMonth
+  );
+
+  const filteredSettlements = settlements.filter((s) => {
+    const from = dayjs(s.fromDate, "DD MMM YYYY");
+    const to   = dayjs(s.toDate,   "DD MMM YYYY");
+    return from.isBefore(selectedMonthEnd.add(1, "day")) && to.isAfter(selectedMonthStart.subtract(1, "day"));
+  });
+
   // ── settlement helpers ────────────────────────────────────────────────────
   async function handleSettlementSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -193,19 +230,19 @@ export default function IncomePage() {
 
   // ── totals & chart ────────────────────────────────────────────────────────
   // dailyTotal  = gross sum of all entries (Zomato/Swiggy daily are platform figures, not real cash)
-  const dailyTotal = incomes.reduce((sum, i) => sum + i.amount, 0);
+  const dailyTotal = filteredIncomes.reduce((sum, i) => sum + i.amount, 0);
 
   // actualTotal = direct cash (Cash + UPI) + settlement receivedAmounts (real money received)
-  const directIncome = incomes
+  const directIncome = filteredIncomes
     .filter((i) => !["zomato", "swiggy"].includes(i.categoryId))
     .reduce((sum, i) => sum + i.amount, 0);
-  const settlementReceived = settlements.reduce((sum, s) => sum + s.receivedAmount, 0);
+  const settlementReceived = filteredSettlements.reduce((sum, s) => sum + s.receivedAmount, 0);
   const actualTotal = directIncome + settlementReceived;
 
   const chartData = INCOME_CATEGORIES
     .map((cat) => ({
       label: cat.label,
-      amount: incomes
+      amount: filteredIncomes
         .filter((i) => i.categoryId === cat.id)
         .reduce((sum, i) => sum + i.amount, 0),
     }))
@@ -243,19 +280,33 @@ export default function IncomePage() {
                 >
                   Source
                 </label>
-                <select
+                <Autocomplete
                   id="category"
-                  value={categoryId}
-                  onChange={(e) => setCategoryId(e.target.value)}
-                  className="w-full rounded-lg border border-zinc-300 bg-zinc-50 px-3 py-2 text-sm text-zinc-900 focus:border-zinc-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-50"
-                >
-                  <option value="">Select source</option>
-                  {INCOME_CATEGORIES.map((cat) => (
-                    <option key={cat.id} value={cat.id}>
-                      {cat.label}
-                    </option>
-                  ))}
-                </select>
+                  options={INCOME_CATEGORIES}
+                  getOptionLabel={(opt) => opt.label}
+                  value={INCOME_CATEGORIES.find((c) => c.id === categoryId) ?? null}
+                  onChange={(_, val) => setCategoryId(val?.id ?? "")}
+                  size="small"
+                  renderInput={(params) => (
+                    <TextField
+                      {...params}
+                      placeholder="Search source…"
+                      sx={{
+                        "& .MuiOutlinedInput-root": {
+                          borderRadius: "0.5rem",
+                          fontSize: "0.875rem",
+                          backgroundColor: "rgb(250 250 250)",
+                          "& fieldset": { borderColor: "rgb(212 212 216)" },
+                          "&:hover fieldset": { borderColor: "rgb(113 113 122)" },
+                          "&.Mui-focused fieldset": {
+                            borderColor: "rgb(113 113 122)",
+                            borderWidth: "1px",
+                          },
+                        },
+                      }}
+                    />
+                  )}
+                />
               </div>
 
               {/* Amount */}
@@ -286,7 +337,9 @@ export default function IncomePage() {
                 <DatePicker
                   value={date}
                   onChange={(val) => setDate(val)}
-                  maxDate={dayjs()}
+                  format="DD/MM/YYYY"
+                  minDate={selectedMonthStart}
+                  maxDate={pickerMaxDate}
                   slotProps={{
                     textField: {
                       size: "small",
@@ -326,7 +379,7 @@ export default function IncomePage() {
               {isEditing && (
                 <button
                   type="button"
-                  onClick={resetForm}
+                  onClick={() => resetForm(true)}
                   className="rounded-lg border border-zinc-300 px-5 py-2 text-sm font-medium text-zinc-600 transition-colors hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-400 dark:hover:bg-zinc-800"
                 >
                   Cancel
@@ -335,25 +388,50 @@ export default function IncomePage() {
             </div>
           </form>
 
+          {/* ── Month filter ──────────────────────────────────────────────── */}
+          <div className="mt-6 flex items-center gap-1 rounded-xl border border-zinc-200 bg-white p-1 dark:border-zinc-800 dark:bg-zinc-900">
+            {monthOptions.map((opt) => (
+              <label
+                key={opt.value}
+                className={[
+                  "flex flex-1 cursor-pointer items-center justify-center rounded-lg px-3 py-2 text-sm font-medium transition-colors select-none",
+                  selectedMonth === opt.value
+                    ? "bg-zinc-900 text-white dark:bg-zinc-50 dark:text-zinc-900"
+                    : "text-zinc-500 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800",
+                ].join(" ")}
+              >
+                <input
+                  type="radio"
+                  name="income-month-filter"
+                  value={opt.value}
+                  checked={selectedMonth === opt.value}
+                  onChange={() => switchMonth(opt.value)}
+                  className="sr-only"
+                />
+                {opt.label}
+              </label>
+            ))}
+          </div>
+
           {/* ── Table ─────────────────────────────────────────────────────── */}
-          <div className="mt-8">
+          <div className="mt-6">
             {loading && (
               <p className="text-center text-sm text-zinc-400">Loading…</p>
             )}
             {fetchError && (
               <p className="text-center text-sm text-red-500">{fetchError}</p>
             )}
-            {!loading && !fetchError && incomes.length === 0 && (
+            {!loading && !fetchError && filteredIncomes.length === 0 && (
               <p className="text-center text-sm text-zinc-400 dark:text-zinc-600">
-                No income records yet. Add your first one above.
+                No income records for {monthOptions.find((o) => o.value === selectedMonth)?.label}.
               </p>
             )}
 
-            {!loading && incomes.length > 0 && (
+            {!loading && filteredIncomes.length > 0 && (
               <>
                 <div className="mb-4 flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
                   <h2 className="text-base font-medium text-zinc-700 dark:text-zinc-300">
-                    Income ({incomes.length})
+                    Income ({filteredIncomes.length})
                   </h2>
                   <div className="flex flex-wrap gap-x-5 gap-y-1">
                     <span className="text-sm text-zinc-500 dark:text-zinc-400">
@@ -388,11 +466,11 @@ export default function IncomePage() {
                       </tr>
                     </thead>
                     <tbody>
-                      {incomes.map((income, i) => (
+                      {filteredIncomes.map((income, i) => (
                         <tr
                           key={income.id}
                           className={[
-                            i !== incomes.length - 1 ? "border-b border-zinc-100 dark:border-zinc-800" : "",
+                            i !== filteredIncomes.length - 1 ? "border-b border-zinc-100 dark:border-zinc-800" : "",
                             editingId === income.id ? "bg-zinc-50 dark:bg-zinc-800/40" : "",
                           ].filter(Boolean).join(" ")}
                         >
@@ -602,7 +680,7 @@ export default function IncomePage() {
             </form>
 
             {/* Settlement table */}
-            {settlements.length > 0 && (
+            {filteredSettlements.length > 0 && (
               <div className="mt-6 overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
                 <table className="w-full text-sm">
                   <thead>
@@ -616,12 +694,12 @@ export default function IncomePage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {settlements.map((s, i) => {
+                    {filteredSettlements.map((s, i) => {
                       const { totalSales, cut } = s;
                       return (
                         <tr
                           key={s.id}
-                          className={i !== settlements.length - 1 ? "border-b border-zinc-100 dark:border-zinc-800" : ""}
+                          className={i !== filteredSettlements.length - 1 ? "border-b border-zinc-100 dark:border-zinc-800" : ""}
                         >
                           <td className="px-4 py-3">
                             <span className="inline-block rounded-full bg-green-100 px-2.5 py-0.5 text-xs font-medium text-green-800 dark:bg-green-900/40 dark:text-green-400">
@@ -660,7 +738,7 @@ export default function IncomePage() {
                         Totals
                       </td>
                       <td className="px-4 py-3 text-right text-sm font-semibold text-zinc-700 dark:text-zinc-300">
-                        ₹{settlements
+                        ₹{filteredSettlements
                           .reduce((sum, s) => sum + s.totalSales, 0)
                           .toLocaleString("en-IN", { minimumFractionDigits: 2 })}
                       </td>
@@ -668,7 +746,7 @@ export default function IncomePage() {
                         ₹{settlementReceived.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
                       </td>
                       <td className="px-4 py-3 text-right text-sm font-semibold text-red-500 dark:text-red-400">
-                        ₹{settlements
+                        ₹{filteredSettlements
                           .reduce((sum, s) => sum + s.cut, 0)
                           .toLocaleString("en-IN", { minimumFractionDigits: 2 })}
                       </td>
@@ -679,9 +757,9 @@ export default function IncomePage() {
               </div>
             )}
 
-            {settlements.length === 0 && (
+            {filteredSettlements.length === 0 && (
               <p className="mt-4 text-center text-sm text-zinc-400 dark:text-zinc-600">
-                No settlements yet. Add one above.
+                No settlements for {monthOptions.find((o) => o.value === selectedMonth)?.label}.
               </p>
             )}
           </div>
