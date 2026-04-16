@@ -9,6 +9,7 @@ const ExpenseSchema = new Schema<ExpenseDocument>(
     categoryLabel: { type: String, required: true },
     amount: { type: Number, required: true, min: 0 },
     date: { type: String, required: true },
+    isCash: { type: Boolean, required: true, default: false },
   },
   {
     timestamps: true,

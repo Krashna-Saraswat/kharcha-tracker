@@ -11,6 +11,7 @@ import customParseFormat from "dayjs/plugin/customParseFormat";
 import { INCOME_CATEGORIES, SETTLEMENT_SOURCES } from "@/constants/incomeCategories";
 import type { Income } from "@/types/income";
 import type { Settlement } from "@/types/settlement";
+import type { Expense } from "@/types/expense";
 import {
   BarChart,
   Bar,
@@ -38,6 +39,10 @@ export default function IncomePage() {
   const [loading, setLoading] = useState(true);
   const [fetchError, setFetchError] = useState("");
 
+  // ── pagination ────────────────────────────────────────────────────────────
+  const PAGE_SIZE = 10;
+  const [currentPage, setCurrentPage] = useState(1);
+
   // ── month filter ──────────────────────────────────────────────────────────
   const [selectedMonth, setSelectedMonth] = useState(dayjs().format("YYYY-MM"));
 
@@ -57,7 +62,11 @@ export default function IncomePage() {
     setDate(isNow ? dayjs() : dayjs(ym + "-01").startOf("month"));
     setEditingId(null);
     setError("");
+    setCurrentPage(1);
   }
+
+  // ── expenses state ────────────────────────────────────────────────────────
+  const [expenses, setExpenses] = useState<Expense[]>([]);
 
   // ── settlement state ──────────────────────────────────────────────────────
   const [settlements, setSettlements] = useState<Settlement[]>([]);
@@ -85,6 +94,15 @@ export default function IncomePage() {
       .then((res) => res.json())
       .then((data) => {
         if (Array.isArray(data)) setSettlements(data);
+      })
+      .catch(() => {/* non-critical, silent fail */});
+  }, []);
+
+  useEffect(() => {
+    fetch("/api/expenses")
+      .then((res) => res.json())
+      .then((data) => {
+        if (Array.isArray(data)) setExpenses(data);
       })
       .catch(() => {/* non-critical, silent fail */});
   }, []);
@@ -172,6 +190,12 @@ export default function IncomePage() {
     (i) => dayjs(i.date, "DD MMM YYYY").format("YYYY-MM") === selectedMonth
   );
 
+  const totalPages = Math.max(1, Math.ceil(filteredIncomes.length / PAGE_SIZE));
+  const pagedIncomes = filteredIncomes.slice(
+    (currentPage - 1) * PAGE_SIZE,
+    currentPage * PAGE_SIZE
+  );
+
   const filteredSettlements = settlements.filter((s) => {
     const from = dayjs(s.fromDate, "DD MMM YYYY");
     const to   = dayjs(s.toDate,   "DD MMM YYYY");
@@ -229,15 +253,31 @@ export default function IncomePage() {
   }
 
   // ── totals & chart ────────────────────────────────────────────────────────
-  // dailyTotal  = gross sum of all entries (Zomato/Swiggy daily are platform figures, not real cash)
-  const dailyTotal = filteredIncomes.reduce((sum, i) => sum + i.amount, 0);
+  // dailyTotal  = Cash + UPI + Zomato + Swiggy
+  const dailyTotal = filteredIncomes
+    .filter((i) => ["cash", "upi", "zomato", "swiggy"].includes(i.categoryId))
+    .reduce((sum, i) => sum + i.amount, 0);
 
-  // actualTotal = direct cash (Cash + UPI) + settlement receivedAmounts (real money received)
+  // actualTotal = Cash + UPI + settlement receivedAmounts (Zomato & Swiggy settlements only)
   const directIncome = filteredIncomes
-    .filter((i) => !["zomato", "swiggy"].includes(i.categoryId))
+    .filter((i) => ["cash", "upi"].includes(i.categoryId))
     .reduce((sum, i) => sum + i.amount, 0);
   const settlementReceived = filteredSettlements.reduce((sum, s) => sum + s.receivedAmount, 0);
   const actualTotal = directIncome + settlementReceived;
+
+  // extraTotal  = Extra Cash + Extra UPI
+  const extraTotal = filteredIncomes
+    .filter((i) => ["extraCash", "extraUPI"].includes(i.categoryId))
+    .reduce((sum, i) => sum + i.amount, 0);
+
+  // savings = actual income - total expenses for the month
+  const monthlyExpenses = expenses.filter(
+    (e) => dayjs(e.date, ["DD MMMM YYYY", "DD MMM YYYY"]).format("YYYY-MM") === selectedMonth
+  );
+  const monthlyExpenseTotal = monthlyExpenses.reduce((sum, e) => sum + e.amount, 0);
+  const monthlyExpenseCount = monthlyExpenses.length;
+  const savings = actualTotal - monthlyExpenseTotal;
+  const totalSavings = actualTotal + extraTotal - monthlyExpenseTotal;
 
   const chartData = INCOME_CATEGORIES
     .map((cat) => ({
@@ -413,6 +453,73 @@ export default function IncomePage() {
             ))}
           </div>
 
+          {/* ── Savings Card ──────────────────────────────────────────────── */}
+          {!loading && (
+            <div className="mt-6 rounded-2xl border border-zinc-200 bg-white px-6 py-5 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
+              <p className="mb-1 text-xs font-medium uppercase tracking-wide text-zinc-400 dark:text-zinc-500">
+                Monthly Savings
+              </p>
+              <p className={[
+                "text-3xl font-semibold",
+                savings >= 0 ? "text-green-700 dark:text-green-400" : "text-red-500 dark:text-red-400",
+              ].join(" ")}>
+                {savings < 0 ? "-" : ""}₹{Math.abs(savings).toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+              </p>
+              <div className="mt-3 flex gap-4 text-xs text-zinc-400 dark:text-zinc-500">
+                <span>
+                  Actual Income:{" "}
+                  <span className="font-medium text-zinc-600 dark:text-zinc-300">
+                    ₹{actualTotal.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+                  </span>
+                </span>
+                <span>
+                  Total Expenses:{" "}
+                  <span className="font-medium text-zinc-600 dark:text-zinc-300">
+                    ₹{monthlyExpenseTotal.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+                  </span>
+                  <span className="ml-1 text-zinc-400 dark:text-zinc-500">
+                    ({monthlyExpenseCount} {monthlyExpenseCount === 1 ? "entry" : "entries"})
+                  </span>
+                </span>
+              </div>
+            </div>
+          )}
+
+          {/* ── Total Savings Card ────────────────────────────────────────── */}
+          {!loading && (
+            <div className="mt-4 rounded-2xl border border-zinc-200 bg-white px-6 py-5 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
+              <p className="mb-1 text-xs font-medium uppercase tracking-wide text-zinc-400 dark:text-zinc-500">
+                Total Savings
+              </p>
+              <p className={[
+                "text-3xl font-semibold",
+                totalSavings >= 0 ? "text-green-700 dark:text-green-400" : "text-red-500 dark:text-red-400",
+              ].join(" ")}>
+                {totalSavings < 0 ? "-" : ""}₹{Math.abs(totalSavings).toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+              </p>
+              <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-zinc-400 dark:text-zinc-500">
+                <span>
+                  Actual:{" "}
+                  <span className="font-medium text-zinc-600 dark:text-zinc-300">
+                    ₹{actualTotal.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+                  </span>
+                </span>
+                <span>
+                  Extra:{" "}
+                  <span className="font-medium text-zinc-600 dark:text-zinc-300">
+                    ₹{extraTotal.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+                  </span>
+                </span>
+                <span>
+                  Expenses:{" "}
+                  <span className="font-medium text-zinc-600 dark:text-zinc-300">
+                    ₹{monthlyExpenseTotal.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+                  </span>
+                </span>
+              </div>
+            </div>
+          )}
+
           {/* ── Table ─────────────────────────────────────────────────────── */}
           <div className="mt-6">
             {loading && (
@@ -446,6 +553,12 @@ export default function IncomePage() {
                         ₹{actualTotal.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
                       </span>
                     </span>
+                    <span className="text-sm text-zinc-500 dark:text-zinc-400">
+                      Extra:{" "}
+                      <span className="font-semibold text-blue-600 dark:text-blue-400">
+                        ₹{extraTotal.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+                      </span>
+                    </span>
                   </div>
                 </div>
 
@@ -466,11 +579,11 @@ export default function IncomePage() {
                       </tr>
                     </thead>
                     <tbody>
-                      {filteredIncomes.map((income, i) => (
+                      {pagedIncomes.map((income, i) => (
                         <tr
                           key={income.id}
                           className={[
-                            i !== filteredIncomes.length - 1 ? "border-b border-zinc-100 dark:border-zinc-800" : "",
+                            i !== pagedIncomes.length - 1 ? "border-b border-zinc-100 dark:border-zinc-800" : "",
                             editingId === income.id ? "bg-zinc-50 dark:bg-zinc-800/40" : "",
                           ].filter(Boolean).join(" ")}
                         >
@@ -506,6 +619,30 @@ export default function IncomePage() {
                     </tbody>
                   </table>
                 </div>
+
+                {totalPages > 1 && (
+                  <div className="mt-3 flex items-center justify-between">
+                    <span className="text-xs text-zinc-400 dark:text-zinc-500">
+                      Page {currentPage} of {totalPages}
+                    </span>
+                    <div className="flex gap-1">
+                      <button
+                        onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                        disabled={currentPage === 1}
+                        className="rounded-lg border border-zinc-200 px-3 py-1.5 text-xs font-medium text-zinc-600 transition-colors hover:bg-zinc-100 disabled:opacity-40 dark:border-zinc-700 dark:text-zinc-400 dark:hover:bg-zinc-800"
+                      >
+                        Previous
+                      </button>
+                      <button
+                        onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                        disabled={currentPage === totalPages}
+                        className="rounded-lg border border-zinc-200 px-3 py-1.5 text-xs font-medium text-zinc-600 transition-colors hover:bg-zinc-100 disabled:opacity-40 dark:border-zinc-700 dark:text-zinc-400 dark:hover:bg-zinc-800"
+                      >
+                        Next
+                      </button>
+                    </div>
+                  </div>
+                )}
               </>
             )}
           </div>
@@ -690,12 +827,14 @@ export default function IncomePage() {
                       <th className="px-4 py-3 text-right font-medium text-zinc-500 dark:text-zinc-400">Total Sales</th>
                       <th className="px-4 py-3 text-right font-medium text-zinc-500 dark:text-zinc-400">Received</th>
                       <th className="px-4 py-3 text-right font-medium text-zinc-500 dark:text-zinc-400">Cut</th>
+                      <th className="px-4 py-3 text-right font-medium text-zinc-500 dark:text-zinc-400">Cut %</th>
                       <th className="px-4 py-3" />
                     </tr>
                   </thead>
                   <tbody>
                     {filteredSettlements.map((s, i) => {
                       const { totalSales, cut } = s;
+                      const cutPct = totalSales > 0 ? (cut / totalSales) * 100 : 0;
                       return (
                         <tr
                           key={s.id}
@@ -718,6 +857,11 @@ export default function IncomePage() {
                           <td className="px-4 py-3 text-right font-medium">
                             <span className={cut > 0 ? "text-red-500 dark:text-red-400" : "text-zinc-500 dark:text-zinc-400"}>
                               ₹{cut.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+                            </span>
+                          </td>
+                          <td className="px-4 py-3 text-right font-medium">
+                            <span className={cutPct > 0 ? "text-red-500 dark:text-red-400" : "text-zinc-500 dark:text-zinc-400"}>
+                              {cutPct.toFixed(2)}%
                             </span>
                           </td>
                           <td className="px-4 py-3 text-right">
@@ -750,6 +894,7 @@ export default function IncomePage() {
                           .reduce((sum, s) => sum + s.cut, 0)
                           .toLocaleString("en-IN", { minimumFractionDigits: 2 })}
                       </td>
+                      <td />
                       <td />
                     </tr>
                   </tfoot>

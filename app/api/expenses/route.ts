@@ -18,7 +18,7 @@ export async function GET() {
 export async function POST(request: Request) {
   try {
     const body = await request.json();
-    const { categoryId, amount, date } = body ?? {};
+    const { categoryId, amount, date, isCash } = body ?? {};
 
     const category = EXPENSE_CATEGORIES.find((c) => c.id === categoryId);
     if (!category) {
@@ -39,6 +39,7 @@ export async function POST(request: Request) {
       categoryLabel: category.label,
       amount: Number(amount),
       date,
+      isCash: Boolean(isCash),
     });
 
     return Response.json(expense.toJSON(), { status: 201 });

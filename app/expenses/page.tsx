@@ -32,6 +32,7 @@ export default function ExpensesPage() {
   const [categoryId, setCategoryId] = useState("");
   const [amount, setAmount] = useState("");
   const [date, setDate] = useState<Dayjs | null>(dayjs());
+  const [isCash, setIsCash] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -81,6 +82,7 @@ export default function ExpensesPage() {
   function resetForm(resetDate = false) {
     setCategoryId("");
     setAmount("");
+    setIsCash(false);
     if (resetDate) {
       const isNow = selectedMonth === dayjs().format("YYYY-MM");
       setDate(isNow ? dayjs() : dayjs(selectedMonth + "-01").startOf("month"));
@@ -94,6 +96,7 @@ export default function ExpensesPage() {
     setCategoryId(expense.categoryId);
     setAmount(String(expense.amount));
     setDate(dayjs(expense.date, ["DD MMMM YYYY", "DD MMM YYYY"]));
+    setIsCash(expense.isCash ?? false);
     setError("");
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
@@ -108,7 +111,7 @@ export default function ExpensesPage() {
     }
     if (!date || !date.isValid()) { setError("Please select a valid date."); return; }
 
-    const payload = { categoryId, amount: Number(amount), date: date.format("DD MMMM YYYY") };
+    const payload = { categoryId, amount: Number(amount), date: date.format("DD MMMM YYYY"), isCash };
 
     setSubmitting(true);
     setError("");
@@ -150,6 +153,26 @@ export default function ExpensesPage() {
       if (editingId === id) resetForm();
     } catch (err: unknown) {
       alert(err instanceof Error ? err.message : "Delete failed.");
+    }
+  }
+
+  // ── toggle cash ───────────────────────────────────────────────────────────
+  async function toggleCash(expense: Expense) {
+    const next = !expense.isCash;
+    // Optimistic update
+    setExpenses((prev) => prev.map((e) => e.id === expense.id ? { ...e, isCash: next } : e));
+    try {
+      const res = await fetch(`/api/expenses/${expense.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ isCash: next }),
+      });
+      if (!res.ok) throw new Error();
+      const updated: Expense = await res.json();
+      setExpenses((prev) => prev.map((e) => e.id === expense.id ? updated : e));
+    } catch {
+      // Revert on failure
+      setExpenses((prev) => prev.map((e) => e.id === expense.id ? { ...e, isCash: expense.isCash } : e));
     }
   }
 
@@ -214,6 +237,15 @@ export default function ExpensesPage() {
     XLSX.writeFile(workbook, `expenses-${referenceDate.format("MM-YYYY")}.xlsx`);
   }
 
+  // ── date sort ─────────────────────────────────────────────────────────────
+  const [dateSort, setDateSort] = useState<"asc" | "desc">("desc");
+
+  const sortedExpenses = [...filteredExpenses].sort((a, b) => {
+    const da = dayjs(a.date, ["DD MMMM YYYY", "DD MMM YYYY"]).valueOf();
+    const db = dayjs(b.date, ["DD MMMM YYYY", "DD MMM YYYY"]).valueOf();
+    return dateSort === "asc" ? da - db : db - da;
+  });
+
   // ── pagination ────────────────────────────────────────────────────────────
   const PAGE_SIZE = 20;
   const [page, setPage] = useState(1);
@@ -221,11 +253,13 @@ export default function ExpensesPage() {
   // Reset to page 1 whenever the month filter changes
   useEffect(() => { setPage(1); }, [selectedMonth]);
 
-  const totalPages = Math.ceil(filteredExpenses.length / PAGE_SIZE);
-  const pagedExpenses = filteredExpenses.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  const totalPages = Math.ceil(sortedExpenses.length / PAGE_SIZE);
+  const pagedExpenses = sortedExpenses.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
   // ── total (filtered month) ────────────────────────────────────────────────
   const total = filteredExpenses.reduce((sum, e) => sum + e.amount, 0);
+  const cashTotal = filteredExpenses.filter((e) => e.isCash).reduce((sum, e) => sum + e.amount, 0);
+  const upiTotal = filteredExpenses.filter((e) => !e.isCash).reduce((sum, e) => sum + e.amount, 0);
 
   // ── chart data (filtered month) ───────────────────────────────────────────
   const chartData = EXPENSE_CATEGORIES
@@ -364,6 +398,21 @@ export default function ExpensesPage() {
               </div>
             </div>
 
+            {/* Cash checkbox */}
+            <div className="mt-4">
+              <label className="inline-flex cursor-pointer items-center gap-2.5 select-none">
+                <input
+                  type="checkbox"
+                  checked={isCash}
+                  onChange={(e) => setIsCash(e.target.checked)}
+                  className="h-4 w-4 cursor-pointer rounded border-zinc-300 accent-zinc-900 dark:accent-zinc-50"
+                />
+                <span className="text-sm font-medium text-zinc-600 dark:text-zinc-400">
+                  Cash payment
+                </span>
+              </label>
+            </div>
+
             {error && <p className="mt-3 text-sm text-red-500">{error}</p>}
 
             <div className="mt-5 flex gap-3">
@@ -414,6 +463,28 @@ export default function ExpensesPage() {
             ))}
           </div>
 
+          {/* ── Cash / UPI summary cards ──────────────────────────────────── */}
+          {!loading && filteredExpenses.length > 0 && (
+            <div className="mt-4 grid grid-cols-2 gap-3">
+              <div className="rounded-xl border border-zinc-200 bg-white px-5 py-4 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
+                <p className="mb-1 text-xs font-medium uppercase tracking-wide text-zinc-400 dark:text-zinc-500">
+                  Cash
+                </p>
+                <p className="text-lg font-semibold text-zinc-900 dark:text-zinc-50">
+                  ₹{cashTotal.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+                </p>
+              </div>
+              <div className="rounded-xl border border-zinc-200 bg-white px-5 py-4 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
+                <p className="mb-1 text-xs font-medium uppercase tracking-wide text-zinc-400 dark:text-zinc-500">
+                  UPI
+                </p>
+                <p className="text-lg font-semibold text-zinc-900 dark:text-zinc-50">
+                  ₹{upiTotal.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+                </p>
+              </div>
+            </div>
+          )}
+
           {/* ── Table ─────────────────────────────────────────────────────── */}
           <div className="mt-6">
             {loading && (
@@ -461,7 +532,18 @@ export default function ExpensesPage() {
                           Amount
                         </th>
                         <th className="px-4 py-3 text-left font-medium text-zinc-500 dark:text-zinc-400">
-                          Date
+                          <button
+                            onClick={() => setDateSort((s) => s === "asc" ? "desc" : "asc")}
+                            className="inline-flex items-center gap-1 hover:text-zinc-900 dark:hover:text-zinc-100 transition-colors"
+                          >
+                            Date
+                            <span className="text-xs">
+                              {dateSort === "asc" ? "↑" : "↓"}
+                            </span>
+                          </button>
+                        </th>
+                        <th className="px-4 py-3 text-left font-medium text-zinc-500 dark:text-zinc-400">
+                          Cash
                         </th>
                         <th className="px-4 py-3" />
                       </tr>
@@ -485,6 +567,14 @@ export default function ExpensesPage() {
                           </td>
                           <td className="px-4 py-3 text-zinc-500 dark:text-zinc-400">
                             {expense.date}
+                          </td>
+                          <td className="px-4 py-3">
+                            <input
+                              type="checkbox"
+                              checked={expense.isCash ?? false}
+                              onChange={() => toggleCash(expense)}
+                              className="h-4 w-4 cursor-pointer rounded border-zinc-300 accent-zinc-900 dark:accent-zinc-50"
+                            />
                           </td>
                           <td className="px-4 py-3">
                             <div className="flex items-center justify-end gap-2">
@@ -512,7 +602,7 @@ export default function ExpensesPage() {
                 {totalPages > 1 && (
                   <div className="mt-4 flex items-center justify-between">
                     <p className="text-xs text-zinc-400 dark:text-zinc-500">
-                      Showing {(page - 1) * PAGE_SIZE + 1}–{Math.min(page * PAGE_SIZE, filteredExpenses.length)} of {filteredExpenses.length}
+                      Showing {(page - 1) * PAGE_SIZE + 1}–{Math.min(page * PAGE_SIZE, sortedExpenses.length)} of {sortedExpenses.length}
                     </p>
                     <div className="flex items-center gap-1">
                       <button

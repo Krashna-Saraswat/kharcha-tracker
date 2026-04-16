@@ -4,4 +4,5 @@ export type Expense = {
   categoryLabel: string;
   amount: number;
   date: string; // "DD MMM YYYY"
+  isCash: boolean;
 };

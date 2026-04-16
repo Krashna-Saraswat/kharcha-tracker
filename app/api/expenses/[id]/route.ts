@@ -29,7 +29,7 @@ export async function PUT(
   try {
     const { id } = await params;
     const body = await request.json();
-    const { categoryId, amount, date } = body ?? {};
+    const { categoryId, amount, date, isCash } = body ?? {};
 
     const category = EXPENSE_CATEGORIES.find((c) => c.id === categoryId);
     if (!category) {
@@ -47,7 +47,7 @@ export async function PUT(
     await connectDB();
     const updated = await ExpenseModel.findByIdAndUpdate(
       id,
-      { categoryId: category.id, categoryLabel: category.label, amount: Number(amount), date },
+      { categoryId: category.id, categoryLabel: category.label, amount: Number(amount), date, isCash: Boolean(isCash) },
       { new: true, runValidators: true }
     );
 
@@ -93,6 +93,10 @@ export async function PATCH(
         return Response.json({ error: "date must be a string" }, { status: 400 });
       }
       patch.date = body.date;
+    }
+
+    if (body.isCash !== undefined) {
+      patch.isCash = Boolean(body.isCash);
     }
 
     await connectDB();
