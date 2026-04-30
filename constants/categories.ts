@@ -35,3 +35,20 @@ export const EXPENSE_CATEGORIES: ExpenseCategory[] = [
   { id: "shopRent", label: "Shop Rent" },
   { id: "roomRent", label: "Room Rent" }
 ];
+
+export const ActualExpenses: ExpenseCategory[] = [
+  { id: "vegetable", label: "Vegetable" },
+  { id: "nonveg", label: "Nonveg" },
+  { id: "dairy", label: "Dairy" },
+  { id: "rumali", label: "Rumali" },
+  { id: "waterCoke", label: "Water/Coke" },
+  { id: "localGrocrey", label: "Local grocrey" },
+  { id: "ksddPacking", label: "Ksdd packing" },
+  { id: "localPacking", label: "Local packing" },
+  { id: "chickenSeek", label: "Chicken seek" },
+  { id: "noodles", label: "Noodles" },
+  { id: "coal", label: "Coal" },
+  { id: "cylinder", label: "Cylinder" },
+  { id: "kajuMagaj", label: "Kaju & Magaj" },
+  { id: "misc", label: "Misc" }
+];

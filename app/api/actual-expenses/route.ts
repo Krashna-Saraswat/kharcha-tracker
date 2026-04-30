@@ -1,6 +1,7 @@
 import connectDB from "@/lib/mongodb";
 import ActualExpenseModel from "@/models/ActualExpense";
-import { EXPENSE_CATEGORIES } from "@/constants/categories";
+import { ActualExpenses } from "@/constants/categories";
+import dayjs from "dayjs";
 
 // GET /api/actual-expenses
 export async function GET() {
@@ -20,7 +21,7 @@ export async function POST(request: Request) {
     const body = await request.json();
     const { categoryId, amount, date } = body ?? {};
 
-    const category = EXPENSE_CATEGORIES.find((c) => c.id === categoryId);
+    const category = ActualExpenses.find((c) => c.id === categoryId);
     if (!category) {
       return Response.json({ error: "invalid categoryId" }, { status: 400 });
     }
@@ -45,5 +46,30 @@ export async function POST(request: Request) {
   } catch (err) {
     console.error("[POST /api/actual-expenses]", err);
     return Response.json({ error: "Failed to create actual expense" }, { status: 500 });
+  }
+}
+
+// DELETE /api/actual-expenses?month=YYYY-MM
+export async function DELETE(request: Request) {
+  try {
+    const { searchParams } = new URL(request.url);
+    const month = searchParams.get("month");
+
+    if (!month || !/^\d{4}-\d{2}$/.test(month)) {
+      return Response.json({ error: "month query param required (YYYY-MM)" }, { status: 400 });
+    }
+
+    // Dates are stored as "DD MMMM YYYY" — match by "MMMM YYYY" suffix
+    const monthLabel = dayjs(month + "-01").format("MMMM YYYY"); // e.g. "March 2026"
+
+    await connectDB();
+    const result = await ActualExpenseModel.deleteMany({
+      date: { $regex: monthLabel, $options: "i" },
+    });
+
+    return Response.json({ deleted: result.deletedCount });
+  } catch (err) {
+    console.error("[DELETE /api/actual-expenses]", err);
+    return Response.json({ error: "Failed to clear expenses" }, { status: 500 });
   }
 }

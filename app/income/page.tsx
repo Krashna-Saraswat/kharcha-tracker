@@ -270,6 +270,12 @@ export default function IncomePage() {
     .filter((i) => ["extraCash", "extraUPI"].includes(i.categoryId))
     .reduce((sum, i) => sum + i.amount, 0);
 
+  // cash breakdown
+  const cashEntries = filteredIncomes.filter((i) => i.categoryId === "cash");
+  const cashTotal = cashEntries.reduce((sum, i) => sum + i.amount, 0);
+  const extraCashEntries = filteredIncomes.filter((i) => i.categoryId === "extraCash");
+  const extraCashTotal = extraCashEntries.reduce((sum, i) => sum + i.amount, 0);
+
   // savings = actual income - total expenses for the month
   const monthlyExpenses = expenses.filter(
     (e) => dayjs(e.date, ["DD MMMM YYYY", "DD MMM YYYY"]).format("YYYY-MM") === selectedMonth
@@ -516,6 +522,34 @@ export default function IncomePage() {
                     ₹{monthlyExpenseTotal.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
                   </span>
                 </span>
+              </div>
+            </div>
+          )}
+
+          {/* ── Cash Breakdown ───────────────────────────────────────────── */}
+          {!loading && (
+            <div className="mt-4 grid grid-cols-2 gap-3">
+              <div className="rounded-xl border border-zinc-200 bg-white px-5 py-4 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
+                <p className="mb-1 text-xs font-medium uppercase tracking-wide text-zinc-400 dark:text-zinc-500">
+                  Cash
+                </p>
+                <p className="text-lg font-semibold text-zinc-900 dark:text-zinc-50">
+                  ₹{cashTotal.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+                </p>
+                <p className="mt-0.5 text-xs text-zinc-400 dark:text-zinc-500">
+                  {cashEntries.length} {cashEntries.length === 1 ? "entry" : "entries"}
+                </p>
+              </div>
+              <div className="rounded-xl border border-zinc-200 bg-white px-5 py-4 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
+                <p className="mb-1 text-xs font-medium uppercase tracking-wide text-zinc-400 dark:text-zinc-500">
+                  Extra Cash
+                </p>
+                <p className="text-lg font-semibold text-zinc-900 dark:text-zinc-50">
+                  ₹{extraCashTotal.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+                </p>
+                <p className="mt-0.5 text-xs text-zinc-400 dark:text-zinc-500">
+                  {extraCashEntries.length} {extraCashEntries.length === 1 ? "entry" : "entries"}
+                </p>
               </div>
             </div>
           )}

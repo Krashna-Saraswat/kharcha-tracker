@@ -1,6 +1,6 @@
 import connectDB from "@/lib/mongodb";
 import ActualExpenseModel from "@/models/ActualExpense";
-import { EXPENSE_CATEGORIES } from "@/constants/categories";
+import { ActualExpenses } from "@/constants/categories";
 
 // GET /api/actual-expenses/:id
 export async function GET(
@@ -31,7 +31,7 @@ export async function PUT(
     const body = await request.json();
     const { categoryId, amount, date } = body ?? {};
 
-    const category = EXPENSE_CATEGORIES.find((c) => c.id === categoryId);
+    const category = ActualExpenses.find((c) => c.id === categoryId);
     if (!category) {
       return Response.json({ error: "invalid categoryId" }, { status: 400 });
     }
@@ -73,7 +73,7 @@ export async function PATCH(
     const patch: Record<string, unknown> = {};
 
     if (body.categoryId !== undefined) {
-      const category = EXPENSE_CATEGORIES.find((c) => c.id === body.categoryId);
+      const category = ActualExpenses.find((c) => c.id === body.categoryId);
       if (!category) {
         return Response.json({ error: "invalid categoryId" }, { status: 400 });
       }
